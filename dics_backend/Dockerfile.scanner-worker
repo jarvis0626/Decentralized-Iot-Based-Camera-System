@@ -1,0 +1,26 @@
+FROM golang:1.21-alpine AS build
+
+WORKDIR /app
+COPY scanner-worker-go/go.mod scanner-worker-go/go.sum* ./ 
+RUN go mod download
+
+COPY scanner-worker-go/ ./
+RUN go build -o scanner-worker main.go
+
+FROM alpine:3.19
+RUN adduser -D scanner
+USER scanner
+WORKDIR /home/scanner
+
+COPY --from=build /app/scanner-worker /usr/local/bin/scanner-worker
+
+# masscan, zgrab2, and GeoIP DB must be mounted/provided by the operator.
+ENV SCANNING_ENABLED=false \
+    MASSCAN_PATH=/usr/bin/masscan \
+    ZGRAB2_PATH=/usr/bin/zgrab2 \
+    GEOIP_DB_PATH=/geoip/GeoLite2-City.mmdb \
+    BACKEND_API_BASE=http://backend:9090/api
+
+ENTRYPOINT ["/usr/local/bin/scanner-worker"]
+
+

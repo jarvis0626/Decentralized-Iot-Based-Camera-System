@@ -1,0 +1,111 @@
+version: '3.8'
+
+services:
+  # TensorFlow Serving Container
+  tf-serving:
+    image: tensorflow/serving:latest
+    container_name: dics-tf-serving
+    ports:
+      - "8501:8501"  # REST API
+      - "8500:8500"  # gRPC API
+    volumes:
+      # Mount the model directory (Windows path converted to Docker path)
+      - ./ml-engine/models/vuln_predictor:/models/vuln_predictor
+    environment:
+      - MODEL_NAME=vuln_predictor
+      - MODEL_BASE_PATH=/models
+    command: 
+      - "--model_name=vuln_predictor"
+      - "--model_base_path=/models/vuln_predictor"
+      - "--rest_api_port=8501"
+      - "--rest_api_enable_cors_support=true"
+      - "--rest_api_timeout_in_ms=30000"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8501/v1/models/vuln_predictor"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - dics-network
+
+  # Alternative: Python-based TF Serving Wrapper (if SavedModel conversion fails)
+  tf-serving-wrapper:
+    build:
+      context: ./ml-engine
+      dockerfile: Dockerfile.tf-serving-wrapper
+    container_name: dics-tf-wrapper
+    ports:
+      - "8501:8501"
+    environment:
+      - PORT=8501
+      - MODEL_NAME=vuln_predictor
+    volumes:
+      - ./ml-engine:/app
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8501/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - dics-network
+    profiles:
+      - wrapper  # Use: docker-compose --profile wrapper up
+
+  # Spring Boot Backend
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: dics-backend
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+      - TF_SERVING_URL=http://tf-serving:8501
+      - TF_SERVING_MODEL_NAME=vuln_predictor
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/dics_db
+      - SPRING_DATASOURCE_USERNAME=dics_user
+      - SPRING_DATASOURCE_PASSWORD=dics_pass
+    depends_on:
+      tf-serving:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - dics-network
+    volumes:
+      - ./logs:/app/logs
+
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: dics-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_DB=dics_db
+      - POSTGRES_USER=dics_user
+      - POSTGRES_PASSWORD=dics_pass
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dics_user -d dics_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - dics-network
+
+networks:
+  dics-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+

@@ -1,0 +1,24 @@
+{
+  "name": "video-integrity-chaincode",
+  "version": "1.0.0",
+  "description": "Hyperledger Fabric chaincode for video integrity verification",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [
+    "hyperledger",
+    "fabric",
+    "blockchain",
+    "video",
+    "integrity"
+  ],
+  "author": "DICS Team",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "fabric-contract-api": "^2.2.0",
+    "fabric-shim": "^2.2.0"
+  }
+}
+

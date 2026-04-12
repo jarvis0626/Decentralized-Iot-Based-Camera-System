@@ -1,0 +1,93 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:15
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: 2004
+      POSTGRES_DB: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/postgres
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: 2004
+      SCANNING_ENABLED: "false"        # DO NOT set true for demos unless you have explicit authorization
+      TF_SERVING_URL: ${TF_SERVING_URL:-http://tf-serving:8501}
+      SHODAN_API_KEY: ${SHODAN_API_KEY:-}
+      GEOIP_DB_PATH: ${GEOIP_DB_PATH:-}
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./disclosure-pdfs:/app/disclosure-pdfs
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9090/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  frontend:
+    image: nginx:alpine
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+    volumes:
+      - ./src/main/resources/static:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    command: ["nginx", "-g", "daemon off;"]
+
+  scanner-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.scanner-worker
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      SCANNING_ENABLED: "false"          # must be flipped manually and legally authorized
+      MASSCAN_PATH: "/usr/bin/masscan"
+      ZGRAB2_PATH: "/usr/bin/zgrab2"
+      GEOIP_DB_PATH: "/geoip/GeoLite2-City.mmdb"
+      BACKEND_API_BASE: "http://backend:9090/api"
+    volumes:
+      - geoipdb:/geoip:ro
+    # For safety, the worker does nothing unless SCANNING_ENABLED is true.
+
+  tf-serving:
+    image: tensorflow/serving:latest
+    restart: unless-stopped
+    ports:
+      - "8501:8501"
+    environment:
+      MODEL_NAME: vuln_predictor
+      MODEL_BASE_PATH: /models
+    volumes:
+      - ./ml-models:/models:ro
+    profiles:
+      - ml
+    # Optional: Only start if ML models are available
+    # To use: docker compose --profile ml up
+
+volumes:
+  pgdata:
+  geoipdb:

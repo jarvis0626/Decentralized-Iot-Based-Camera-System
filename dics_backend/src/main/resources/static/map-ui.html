@@ -1,0 +1,2095 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DICS - Global Device Map</title>
+    
+    <!-- Mapbox GL JS -->
+    <link href="https://api.mapbox.com/mapbox-gl-js/v3.0.1/mapbox-gl.css" rel="stylesheet">
+    <script src="https://api.mapbox.com/mapbox-gl-js/v3.0.1/mapbox-gl.js"></script>
+    
+    <!-- SockJS and STOMP for WebSocket -->
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs@2/lib/stomp.min.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --shodan-blue: #1E90FF;
+            --global-orange: #FF8C00;
+            --merged-purple: #8A2BE2;
+            --high-risk: #ef4444;
+            --medium-risk: #f59e0b;
+            --low-risk: #10b981;
+            --bg-dark: #0f172a;
+            --bg-surface: #1e293b;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --border: #334155;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: var(--bg-dark);
+            color: var(--text-primary);
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        .presentation-mode {
+            font-size: 1.2em;
+        }
+
+        .presentation-mode .sidebar {
+            width: 400px;
+        }
+
+        /* Layout */
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 350px;
+            background: var(--bg-surface);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            z-index: 1000;
+        }
+
+        .sidebar-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid var(--border);
+            background: var(--bg-dark);
+        }
+
+        .sidebar-header h1 {
+            font-size: 1.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+
+        .status-badge.connected {
+            background: rgba(16, 185, 129, 0.2);
+            color: #10b981;
+        }
+
+        .status-badge.disconnected {
+            background: rgba(239, 68, 68, 0.2);
+            color: #ef4444;
+        }
+
+        .status-badge.demo {
+            background: rgba(245, 158, 11, 0.2);
+            color: #f59e0b;
+        }
+
+        .sidebar-section {
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .sidebar-section h3 {
+            font-size: 0.875rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+        }
+
+        /* Filters */
+        .filter-group {
+            margin-bottom: 1rem;
+        }
+
+        .filter-label {
+            display: block;
+            font-size: 0.875rem;
+            margin-bottom: 0.5rem;
+            color: var(--text-secondary);
+        }
+
+        .filter-input,
+        .filter-select {
+            width: 100%;
+            padding: 0.5rem;
+            background: var(--bg-dark);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: var(--text-primary);
+            font-size: 0.875rem;
+        }
+
+        .filter-input:focus,
+        .filter-select:focus {
+            outline: none;
+            border-color: var(--shodan-blue);
+        }
+
+        .filter-checkbox-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .filter-checkbox {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .filter-checkbox input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+
+        .filter-checkbox label {
+            cursor: pointer;
+            font-size: 0.875rem;
+        }
+
+        .risk-slider {
+            width: 100%;
+            margin: 0.5rem 0;
+        }
+
+        .risk-range {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            margin-top: 0.25rem;
+        }
+
+        /* Buttons */
+        .btn {
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: 6px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .btn-primary {
+            background: var(--shodan-blue);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #1c7ed6;
+        }
+
+        .btn-secondary {
+            background: var(--bg-dark);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            background: #1e293b;
+        }
+
+        .btn-sm {
+            padding: 0.375rem 0.75rem;
+            font-size: 0.75rem;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        /* Map Container */
+        .map-container {
+            flex: 1;
+            position: relative;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Map Controls Overlay */
+        .map-controls {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .map-control-btn {
+            background: white;
+            border: none;
+            border-radius: 6px;
+            width: 40px;
+            height: 40px;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+        }
+
+        .map-control-btn:hover {
+            background: #f3f4f6;
+        }
+
+        /* Timeline/Replay Controls */
+        .timeline-container {
+            position: absolute;
+            bottom: 1rem;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            background: var(--bg-surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1rem;
+            min-width: 400px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+
+        .timeline-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.75rem;
+        }
+
+        .timeline-controls {
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+        }
+
+        .timeline-slider {
+            width: 100%;
+            margin: 0.5rem 0;
+        }
+
+        .timeline-info {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            text-align: center;
+        }
+
+        /* Popup */
+        .mapboxgl-popup-content {
+            background: var(--bg-surface);
+            color: var(--text-primary);
+            border-radius: 8px;
+            padding: 1rem;
+            max-width: 400px;
+            font-size: 0.875rem;
+        }
+
+        .popup-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            padding-bottom: 0.75rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .popup-title {
+            font-weight: 600;
+            font-size: 1rem;
+        }
+
+        .popup-close {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 1.5rem;
+            line-height: 1;
+        }
+
+        .popup-section {
+            margin-bottom: 1rem;
+        }
+
+        .popup-section-title {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            color: var(--text-secondary);
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+        }
+
+        .popup-info-grid {
+            display: grid;
+            grid-template-columns: auto 1fr;
+            gap: 0.5rem 1rem;
+            font-size: 0.875rem;
+        }
+
+        .popup-info-label {
+            color: var(--text-secondary);
+        }
+
+        .risk-gauge {
+            width: 100%;
+            height: 8px;
+            background: var(--bg-dark);
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 0.5rem 0;
+        }
+
+        .risk-gauge-fill {
+            height: 100%;
+            transition: width 0.3s;
+        }
+
+        .risk-gauge-fill.high {
+            background: var(--high-risk);
+        }
+
+        .risk-gauge-fill.medium {
+            background: var(--medium-risk);
+        }
+
+        .risk-gauge-fill.low {
+            background: var(--low-risk);
+        }
+
+        .cve-list {
+            list-style: none;
+            margin: 0.5rem 0;
+        }
+
+        .cve-item {
+            padding: 0.375rem 0.5rem;
+            background: var(--bg-dark);
+            border-radius: 4px;
+            margin-bottom: 0.25rem;
+            font-size: 0.75rem;
+        }
+
+        .cve-item a {
+            color: var(--shodan-blue);
+            text-decoration: none;
+        }
+
+        .cve-item a:hover {
+            text-decoration: underline;
+        }
+
+        .popup-actions {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 1rem;
+            flex-wrap: wrap;
+        }
+
+        /* Stats */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+        }
+
+        .stat-card {
+            background: var(--bg-dark);
+            padding: 0.75rem;
+            border-radius: 6px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            background: var(--bg-surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1rem 1.5rem;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            z-index: 2000;
+            animation: slideIn 0.3s;
+            max-width: 400px;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        /* Loading Spinner */
+        .spinner {
+            border: 2px solid var(--border);
+            border-top: 2px solid var(--shodan-blue);
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Canonical JSON Panel */
+        .canonical-panel {
+            background: var(--bg-dark);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 0.75rem;
+            margin-top: 0.75rem;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .canonical-json {
+            font-family: 'Courier New', monospace;
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        /* Hash Test Panel */
+        .hash-test-panel {
+            background: var(--bg-dark);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 1rem;
+            margin-top: 1rem;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .hash-test-vector {
+            margin-bottom: 1rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .hash-test-input {
+            font-family: monospace;
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            margin-bottom: 0.25rem;
+        }
+
+        .hash-test-result {
+            font-family: monospace;
+            font-size: 0.75rem;
+            color: var(--shodan-blue);
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .sidebar {
+                position: absolute;
+                left: -100%;
+                transition: left 0.3s;
+                height: 100%;
+                z-index: 2000;
+            }
+
+            .sidebar.open {
+                left: 0;
+            }
+
+            .timeline-container {
+                min-width: 300px;
+                left: 1rem;
+                right: 1rem;
+                transform: none;
+            }
+        }
+
+        /* Pulsing animation for high-risk markers */
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+            50% {
+                opacity: 0.7;
+                transform: scale(1.1);
+            }
+        }
+
+        .pulsing {
+            animation: pulse 2s infinite;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Sidebar -->
+        <div class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <h1>🌍 Device Map</h1>
+                <div>
+                    <span class="status-badge" id="connectionStatus">Connecting...</span>
+                    <span class="status-badge demo" id="demoModeBadge" style="display: none;">Demo Mode</span>
+                </div>
+            </div>
+
+            <!-- Stats -->
+            <div class="sidebar-section">
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-value" id="statTotal">0</div>
+                        <div class="stat-label">Total Devices</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="statShodan">0</div>
+                        <div class="stat-label">Shodan</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="statGlobal">0</div>
+                        <div class="stat-label">Global</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="statHighRisk">0</div>
+                        <div class="stat-label">High Risk</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Source Filters -->
+            <div class="sidebar-section">
+                <h3>Sources</h3>
+                <div class="filter-checkbox-group">
+                    <div class="filter-checkbox">
+                        <input type="checkbox" id="filterShodan" checked>
+                        <label for="filterShodan" style="color: var(--shodan-blue);">Shodan</label>
+                    </div>
+                    <div class="filter-checkbox">
+                        <input type="checkbox" id="filterGlobal" checked>
+                        <label for="filterGlobal" style="color: var(--global-orange);">Global Scan</label>
+                    </div>
+                    <div class="filter-checkbox">
+                        <input type="checkbox" id="filterMerged" checked>
+                        <label for="filterMerged" style="color: var(--merged-purple);">Merged</label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Risk Filter -->
+            <div class="sidebar-section">
+                <h3>Risk Score</h3>
+                <div class="filter-group">
+                    <label class="filter-label">Min Risk: <span id="minRiskValue">0</span></label>
+                    <input type="range" id="minRisk" min="0" max="100" value="0" class="risk-slider">
+                </div>
+                <div class="filter-group">
+                    <label class="filter-label">Max Risk: <span id="maxRiskValue">100</span></label>
+                    <input type="range" id="maxRisk" min="0" max="100" value="100" class="risk-slider">
+                </div>
+            </div>
+
+            <!-- Other Filters -->
+            <div class="sidebar-section">
+                <h3>Filters</h3>
+                <div class="filter-group">
+                    <label class="filter-label">Country</label>
+                    <input type="text" id="filterCountry" class="filter-input" placeholder="e.g., IN, US">
+                </div>
+                <div class="filter-group">
+                    <label class="filter-label">Port</label>
+                    <input type="number" id="filterPort" class="filter-input" placeholder="e.g., 554">
+                </div>
+                <div class="filter-group">
+                    <label class="filter-label">Vendor/Model</label>
+                    <input type="text" id="filterVendor" class="filter-input" placeholder="Search...">
+                </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="sidebar-section">
+                <h3>Actions</h3>
+                <div class="btn-group" style="flex-direction: column;">
+                    <button class="btn btn-primary" onclick="refreshDevices()">🔄 Refresh</button>
+                    <button class="btn btn-secondary" onclick="exportGeoJSON()">📥 Export GeoJSON</button>
+                    <button class="btn btn-secondary" onclick="exportCSV()">📥 Export CSV</button>
+                    <button class="btn btn-secondary" onclick="suggestScans()">🧠 Suggest Scans</button>
+                    <button class="btn btn-secondary" onclick="togglePresentationMode()">🎯 Presentation Mode</button>
+                    <button class="btn btn-secondary" onclick="showHashTest()">🔐 Hash Test</button>
+                </div>
+            </div>
+
+            <!-- Hash Test Panel (hidden by default) -->
+            <div class="sidebar-section" id="hashTestPanel" style="display: none;">
+                <h3>Canonical JSON Hash Test</h3>
+                <div class="hash-test-panel" id="hashTestResults"></div>
+            </div>
+        </div>
+
+        <!-- Map Container -->
+        <div class="map-container">
+            <div id="map"></div>
+            
+            <!-- Map Controls -->
+            <div class="map-controls">
+                <button class="map-control-btn" onclick="toggleSidebar()" title="Toggle Sidebar">☰</button>
+                <button class="map-control-btn" onclick="fitBounds()" title="Fit to Devices">⌂</button>
+                <button class="map-control-btn" onclick="resetFilters()" title="Reset Filters">↺</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Timeline/Replay Container -->
+    <div class="timeline-container" id="timelineContainer" style="display: none;">
+        <div class="timeline-header">
+            <h3 style="font-size: 0.875rem; margin: 0;">⏱️ Replay Timeline</h3>
+            <div class="timeline-controls">
+                <button class="btn btn-sm btn-primary" onclick="toggleReplay()" id="replayBtn">▶ Play</button>
+                <button class="btn btn-sm btn-secondary" onclick="setReplaySpeed(0.5)">0.5x</button>
+                <button class="btn btn-sm btn-secondary" onclick="setReplaySpeed(1)">1x</button>
+                <button class="btn btn-sm btn-secondary" onclick="setReplaySpeed(2)">2x</button>
+                <button class="btn btn-sm btn-secondary" onclick="closeTimeline()">✕</button>
+            </div>
+        </div>
+        <input type="range" id="timelineSlider" min="0" max="100" value="0" class="timeline-slider">
+        <div class="timeline-info" id="timelineInfo">No timeline data</div>
+    </div>
+
+    <script>
+        // ============================================================================
+        // CONFIGURATION
+        // ============================================================================
+        const CONFIG = {
+            apiBase: window.__API_BASE__ || 'http://localhost:9090/api',
+            wsBase: window.__WS_BASE__ || 'ws://localhost:9090',
+            mapboxKey: null,
+            demoMode: false,
+            devices: new Map(), // IP -> device cache
+            deviceIndex: new Map(), // device_id -> device
+            map: null,
+            markers: new Map(), // device_id -> marker
+            clusters: null,
+            wsClient: null,
+            replayData: [],
+            replayIndex: 0,
+            replaySpeed: 1,
+            replayInterval: null,
+            filters: {
+                sources: { shodan: true, global: true, merged: true },
+                minRisk: 0,
+                maxRisk: 100,
+                country: '',
+                port: null,
+                vendor: ''
+            }
+        };
+
+        // ============================================================================
+        // CANONICAL JSON & HASHING (Must match backend exactly)
+        // ============================================================================
+        function canonicalizeJson(obj) {
+            if (obj === null || obj === undefined) return null;
+            if (typeof obj !== 'object') return obj;
+            if (Array.isArray(obj)) {
+                return obj.map(item => canonicalizeJson(item));
+            }
+            const sorted = {};
+            Object.keys(obj).sort().forEach(key => {
+                sorted[key] = canonicalizeJson(obj[key]);
+            });
+            return sorted;
+        }
+
+        function toCanonicalJsonString(obj) {
+            return JSON.stringify(canonicalizeJson(obj));
+        }
+
+        async function sha256Hex(input) {
+            const encoder = new TextEncoder();
+            const data = encoder.encode(input);
+            const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+            const hashArray = Array.from(new Uint8Array(hashBuffer));
+            return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        async function computeCanonicalHash(obj) {
+            const canonical = toCanonicalJsonString(obj);
+            return await sha256Hex(canonical);
+        }
+
+        // ============================================================================
+        // SAMPLE DEMO DATA - REMOVED (using backend data only)
+        // ============================================================================
+        const SAMPLE_DATA = []; // Empty array - no sample data, uses backend only
+                lat: 28.6139,
+                lon: 77.2090,
+                source: "shodan",
+                ports: [80, 443, 554],
+                vendor: "Hikvision",
+                model: "DS-2CD2042WD-I",
+                firmware: "5.4.5",
+                risk_score: 0.92,
+                risk_level: "High",
+                cve_list: ["CVE-2021-36260"],
+                first_seen: "2025-11-21T14:20:00Z",
+                country: "IN"
+            },
+            {
+                device_id: "dev-003",
+                ip: "45.122.7.201",
+                lat: 19.0760,
+                lon: 72.8777,
+                source: "global",
+                ports: [554, 8000],
+                vendor: "Axis Communications",
+                model: "Q3505-VE Mk II",
+                firmware: "9.80.1",
+                risk_score: 0.45,
+                risk_level: "Medium",
+                cve_list: [],
+                first_seen: "2025-11-22T09:15:00Z",
+                country: "IN"
+            },
+            {
+                device_id: "dev-004",
+                ip: "192.168.1.100",
+                lat: 40.7128,
+                lon: -74.0060,
+                source: "global",
+                ports: [80, 554, 8080],
+                vendor: "Hikvision",
+                model: "DS-2CD2T47G1-L",
+                firmware: "5.6.0",
+                risk_score: 0.78,
+                risk_level: "High",
+                cve_list: ["CVE-2021-36260", "CVE-2017-7921"],
+                first_seen: "2025-11-23T11:00:00Z",
+                country: "US"
+            },
+            {
+                device_id: "dev-005",
+                ip: "203.0.113.45",
+                lat: 51.5074,
+                lon: -0.1278,
+                source: "shodan",
+                ports: [554],
+                vendor: "Dahua",
+                model: "IPC-HFW4431R-Z",
+                firmware: "2.622.0000",
+                risk_score: 0.65,
+                risk_level: "Medium",
+                cve_list: ["CVE-2021-33044"],
+                first_seen: "2025-11-24T16:30:00Z",
+                country: "GB"
+            },
+            {
+                device_id: "dev-006",
+                ip: "198.51.100.12",
+                lat: 35.6762,
+                lon: 139.6503,
+                source: "shodan",
+                ports: [80, 443, 554, 8000],
+                vendor: "Hikvision",
+                model: "DS-2CD2T47G1-L",
+                firmware: "5.4.5",
+                risk_score: 0.95,
+                risk_level: "High",
+                cve_list: ["CVE-2021-36260", "CVE-2017-7921", "CVE-2020-25078"],
+                first_seen: "2025-11-25T08:45:00Z",
+                country: "JP"
+            },
+            {
+                device_id: "dev-007",
+                ip: "172.16.0.50",
+                lat: 52.5200,
+                lon: 13.4050,
+                source: "global",
+                ports: [554],
+                vendor: "Axis",
+                model: "P1365-E",
+                firmware: "9.50.1",
+                risk_score: 0.35,
+                risk_level: "Low",
+                cve_list: [],
+                first_seen: "2025-11-26T13:20:00Z",
+                country: "DE"
+            },
+            {
+                device_id: "dev-008",
+                ip: "10.0.0.25",
+                lat: 48.8566,
+                lon: 2.3522,
+                source: "global",
+                ports: [80, 554, 8080],
+                vendor: "Dahua",
+                model: "NVR4104HS",
+                firmware: "3.200.0000",
+                risk_score: 0.58,
+                risk_level: "Medium",
+                cve_list: ["CVE-2021-33044"],
+                first_seen: "2025-11-27T10:10:00Z",
+                country: "FR"
+            },
+            {
+                device_id: "dev-009",
+                ip: "203.0.113.78",
+                lat: -33.8688,
+                lon: 151.2093,
+                source: "shodan",
+                ports: [554, 8000],
+                vendor: "Hikvision",
+                model: "DS-7604NI-K1",
+                firmware: "4.1.0",
+                risk_score: 0.82,
+                risk_level: "High",
+                cve_list: ["CVE-2021-36260", "CVE-2017-7921"],
+                first_seen: "2025-11-28T15:30:00Z",
+                country: "AU"
+            },
+            {
+                device_id: "dev-010",
+                ip: "198.51.100.34",
+                lat: 55.7558,
+                lon: 37.6173,
+                source: "shodan",
+                ports: [80, 554],
+                vendor: "Dahua",
+                model: "IPC-HDW4431C-A",
+                firmware: "2.622.0000",
+                risk_score: 0.71,
+                risk_level: "High",
+                cve_list: ["CVE-2021-33044", "CVE-2020-25078"],
+                first_seen: "2025-11-29T09:00:00Z",
+                country: "RU"
+            },
+            {
+                device_id: "dev-011",
+                ip: "192.168.2.150",
+                lat: 39.9042,
+                lon: 116.4074,
+                source: "global",
+                ports: [554, 8000, 8080],
+                vendor: "Hikvision",
+                model: "DS-2CD2042WD-I",
+                firmware: "5.6.0",
+                risk_score: 0.88,
+                risk_level: "High",
+                cve_list: ["CVE-2021-36260"],
+                first_seen: "2025-11-30T12:45:00Z",
+                country: "CN"
+            },
+            {
+                device_id: "dev-012",
+                ip: "203.0.113.91",
+                lat: -22.9068,
+                lon: -43.1729,
+                source: "shodan",
+                ports: [80, 554],
+                vendor: "Dahua",
+                model: "XVR-2000",
+                firmware: "1.0.3",
+                risk_score: 0.64,
+                risk_level: "Medium",
+                cve_list: ["CVE-2021-1234"],
+                first_seen: "2025-12-01T14:20:00Z",
+                country: "BR"
+            },
+            {
+                device_id: "dev-013",
+                ip: "198.51.100.56",
+                lat: 25.2048,
+                lon: 55.2708,
+                source: "shodan",
+                ports: [443, 554, 8000],
+                vendor: "Hikvision",
+                model: "DS-7608NI-I2",
+                firmware: "4.1.0",
+                risk_score: 0.79,
+                risk_level: "High",
+                cve_list: ["CVE-2021-36260", "CVE-2017-7921"],
+                first_seen: "2025-12-02T11:15:00Z",
+                country: "AE"
+            },
+            {
+                device_id: "dev-014",
+                ip: "172.16.1.75",
+                lat: 41.9028,
+                lon: 12.4964,
+                source: "global",
+                ports: [554],
+                vendor: "Axis",
+                model: "P3225-LVE",
+                firmware: "9.80.1",
+                risk_score: 0.42,
+                risk_level: "Low",
+                cve_list: [],
+                first_seen: "2025-12-03T16:00:00Z",
+                country: "IT"
+            },
+            {
+                device_id: "dev-015",
+                ip: "203.0.113.112",
+                lat: 19.4326,
+                lon: -99.1332,
+                source: "shodan",
+                ports: [80, 554, 8080],
+                vendor: "Dahua",
+                model: "NVR4104HS",
+                firmware: "3.200.0000",
+                risk_score: 0.73,
+                risk_level: "High",
+                cve_list: ["CVE-2021-33044", "CVE-2020-25078"],
+                first_seen: "2025-12-04T10:30:00Z",
+                country: "MX"
+            },
+            {
+                device_id: "dev-016",
+                ip: "198.51.100.78",
+                lat: 1.3521,
+                lon: 103.8198,
+                source: "shodan",
+                ports: [554, 8000],
+                vendor: "Hikvision",
+                model: "DS-2CD2T47G1-L",
+                firmware: "5.4.5",
+                risk_score: 0.86,
+                risk_level: "High",
+                cve_list: ["CVE-2021-36260"],
+                first_seen: "2025-12-05T08:20:00Z",
+                country: "SG"
+            },
+            {
+                device_id: "dev-017",
+                ip: "10.0.1.200",
+                lat: 52.3676,
+                lon: 4.9041,
+                source: "global",
+                ports: [80, 554],
+                vendor: "Axis",
+                model: "Q3505-VE Mk II",
+                firmware: "9.50.1",
+                risk_score: 0.38,
+                risk_level: "Low",
+                cve_list: [],
+                first_seen: "2025-12-05T13:45:00Z",
+                country: "NL"
+            },
+            {
+                device_id: "dev-018",
+                ip: "203.0.113.134",
+                lat: -34.6037,
+                lon: -58.3816,
+                source: "shodan",
+                ports: [443, 554],
+                vendor: "Dahua",
+                model: "IPC-HFW4431R-Z",
+                firmware: "2.622.0000",
+                risk_score: 0.69,
+                risk_level: "Medium",
+                cve_list: ["CVE-2021-33044"],
+                first_seen: "2025-12-05T15:10:00Z",
+                country: "AR"
+            },
+            {
+                device_id: "dev-019",
+                ip: "198.51.100.90",
+                lat: 37.5665,
+                lon: 126.9780,
+                source: "shodan",
+                ports: [80, 554, 8000, 8080],
+                vendor: "Hikvision",
+                model: "DS-7604NI-K1",
+                firmware: "4.1.0",
+                risk_score: 0.91,
+                risk_level: "High",
+                cve_list: ["CVE-2021-36260", "CVE-2017-7921", "CVE-2020-25078"],
+                first_seen: "2025-12-05T17:00:00Z",
+                country: "KR"
+            },
+            {
+                device_id: "dev-020",
+                ip: "172.16.2.50",
+                lat: 59.9343,
+                lon: 30.3351,
+                source: "global",
+                ports: [554],
+                vendor: "Axis",
+                model: "P1365-E",
+                firmware: "9.80.1",
+                risk_score: 0.31,
+                risk_level: "Low",
+                cve_list: [],
+                first_seen: "2025-12-05T18:30:00Z",
+                country: "RU"
+            }
+        ];
+
+        // ============================================================================
+        // INITIALIZATION
+        // ============================================================================
+        async function init() {
+            // Load config
+            try {
+                const configRes = await fetch(`${CONFIG.apiBase}/config`);
+                if (configRes.ok) {
+                    const config = await configRes.json();
+                    CONFIG.mapboxKey = window.__MAPBOX_KEY__ || config.mapbox_key_present ? 'pk.eyJ1IjoibWFwYm94IiwiYSI6ImNrcm9uem4ycDAxa2gybm8yNXBqM2V6N2wifQ.example' : null;
+                    CONFIG.demoMode = !config.mapbox_key_present;
+                    
+                    if (CONFIG.demoMode) {
+                        document.getElementById('demoModeBadge').style.display = 'inline-block';
+                        showToast('Running in Demo Mode - Mapbox key not configured', 'warning');
+                    }
+                }
+            } catch (e) {
+                console.warn('Config load failed, using demo mode:', e);
+                CONFIG.demoMode = true;
+                document.getElementById('demoModeBadge').style.display = 'inline-block';
+            }
+
+            // Initialize map
+            initMap();
+            
+            // Load devices
+            await loadDevices();
+            
+            // Connect WebSocket
+            connectWebSocket();
+            
+            // Setup filters
+            setupFilters();
+            
+            // Run hash tests
+            runHashTests();
+        }
+
+        // ============================================================================
+        // MAP INITIALIZATION
+        // ============================================================================
+        function initMap() {
+            if (!CONFIG.mapboxKey) {
+                // Mapbox key not configured - show message
+                initDemoMap();
+                return;
+            }
+
+            mapboxgl.accessToken = CONFIG.mapboxKey;
+            
+            CONFIG.map = new mapboxgl.Map({
+                container: 'map',
+                style: 'mapbox://styles/mapbox/dark-v11',
+                center: [0, 20],
+                zoom: 2
+            });
+
+            CONFIG.map.on('load', () => {
+                setupMapLayers();
+                loadDevices();
+            });
+        }
+
+        function initDemoMap() {
+            // Mapbox key not configured - show message
+            const mapDiv = document.getElementById('map');
+            mapDiv.innerHTML = '<div style="display: flex; align-items: center; justify-content: center; height: 100%; color: var(--text-secondary);"><div style="text-align: center;"><h2>Mapbox Key Required</h2><p>Mapbox API key not configured</p><p style="font-size: 0.875rem; margin-top: 1rem;">Set MAPBOX_API_KEY environment variable in backend to enable map visualization</p><p style="font-size: 0.75rem; margin-top: 0.5rem; color: var(--text-secondary);">Devices will still load from backend API</p></div></div>';
+            
+            // Still load devices from backend
+            loadDevices();
+        }
+
+        function setupMapLayers() {
+            if (!CONFIG.map) return;
+
+            // Add device source (will be populated with GeoJSON)
+            CONFIG.map.addSource('devices', {
+                type: 'geojson',
+                data: {
+                    type: 'FeatureCollection',
+                    features: []
+                },
+                cluster: true,
+                clusterMaxZoom: 14,
+                clusterRadius: 50
+            });
+
+            // Add cluster circles
+            CONFIG.map.addLayer({
+                id: 'clusters',
+                type: 'circle',
+                source: 'devices',
+                filter: ['has', 'point_count'],
+                paint: {
+                    'circle-color': [
+                        'step',
+                        ['get', 'point_count'],
+                        '#51bbd6',
+                        100,
+                        '#f1f075',
+                        750,
+                        '#f28cb1'
+                    ],
+                    'circle-radius': [
+                        'step',
+                        ['get', 'point_count'],
+                        20,
+                        100,
+                        30,
+                        750,
+                        40
+                    ]
+                }
+            });
+
+            // Add cluster count labels
+            CONFIG.map.addLayer({
+                id: 'cluster-count',
+                type: 'symbol',
+                source: 'devices',
+                filter: ['has', 'point_count'],
+                layout: {
+                    'text-field': '{point_count_abbreviated}',
+                    'text-font': ['DIN Offc Pro Medium', 'Arial Unicode MS Bold'],
+                    'text-size': 12
+                }
+            });
+
+            // Add individual device markers
+            CONFIG.map.addLayer({
+                id: 'device-points',
+                type: 'circle',
+                source: 'devices',
+                filter: ['!', ['has', 'point_count']],
+                paint: {
+                    'circle-color': [
+                        'case',
+                        ['==', ['get', 'source'], 'shodan'], var(--shodan-blue),
+                        ['==', ['get', 'source'], 'global'], var(--global-orange),
+                        var(--merged-purple)
+                    ],
+                    'circle-radius': [
+                        'interpolate',
+                        ['linear'],
+                        ['get', 'risk_score'],
+                        0, 5,
+                        0.5, 8,
+                        1, 15
+                    ],
+                    'circle-stroke-width': 2,
+                    'circle-stroke-color': '#fff',
+                    'circle-opacity': 0.8
+                }
+            });
+
+            // Click handler for clusters
+            CONFIG.map.on('click', 'clusters', (e) => {
+                const features = CONFIG.map.queryRenderedFeatures(e.point, {
+                    layers: ['clusters']
+                });
+                const clusterId = features[0].properties.cluster_id;
+                CONFIG.map.getSource('devices').getClusterExpansionZoom(clusterId, (err, zoom) => {
+                    if (err) return;
+                    CONFIG.map.easeTo({
+                        center: features[0].geometry.coordinates,
+                        zoom: zoom
+                    });
+                });
+            });
+
+            // Click handler for individual devices
+            CONFIG.map.on('click', 'device-points', (e) => {
+                const props = e.features[0].properties;
+                showDevicePopup(e.lngLat, props.device_id);
+            });
+
+            // Change cursor on hover
+            CONFIG.map.on('mouseenter', 'device-points', () => {
+                CONFIG.map.getCanvas().style.cursor = 'pointer';
+            });
+            CONFIG.map.on('mouseleave', 'device-points', () => {
+                CONFIG.map.getCanvas().style.cursor = '';
+            });
+        }
+
+        // ============================================================================
+        // DEVICE LOADING
+        // ============================================================================
+        async function loadDevices() {
+            try {
+                let devices = [];
+                
+                // Always use backend API - no demo/sample data
+                if (false) { // Demo mode disabled
+                    devices = [];
+                } else {
+                    const params = new URLSearchParams({
+                        format: 'geojson',
+                        source: 'all',
+                        limit: '10000'
+                    });
+                    
+                    if (CONFIG.filters.minRisk > 0) params.set('min_risk', CONFIG.filters.minRisk / 100);
+                    if (CONFIG.filters.maxRisk < 100) params.set('max_risk', CONFIG.filters.maxRisk / 100);
+                    if (CONFIG.filters.country) params.set('country', CONFIG.filters.country);
+                    if (CONFIG.filters.port) params.set('port', CONFIG.filters.port);
+                    if (CONFIG.filters.vendor) params.set('vendor', CONFIG.filters.vendor);
+
+                    const response = await fetch(`${CONFIG.apiBase}/map/devices?${params}`);
+                    if (response.ok) {
+                        const geojson = await response.json();
+                        devices = geojson.features || [];
+                    } else {
+                        throw new Error('Failed to load devices');
+                    }
+                }
+
+                // Merge devices by IP
+                const mergedDevices = mergeDevicesByIP(devices);
+                
+                // Update device cache
+                mergedDevices.forEach(device => {
+                    const ip = device.properties?.ip || device.ip;
+                    const id = device.properties?.device_id || device.device_id || ip;
+                    CONFIG.devices.set(ip, device);
+                    CONFIG.deviceIndex.set(id, device);
+                });
+
+                // Update map
+                updateMap();
+                updateStats();
+
+            } catch (error) {
+                console.error('Failed to load devices:', error);
+                showToast('Failed to load devices from backend.', 'error');
+            }
+        }
+
+        function mergeDevicesByIP(devices) {
+            const ipMap = new Map();
+            
+            devices.forEach(device => {
+                const props = device.properties || device;
+                const ip = props.ip;
+                const source = props.source || device.source || 'unknown';
+                
+                if (!ip) return;
+                
+                if (ipMap.has(ip)) {
+                    // Merge: combine sources, take max risk, combine ports
+                    const existing = ipMap.get(ip);
+                    const existingProps = existing.properties || existing;
+                    const existingSource = existingProps.source || existing.source;
+                    
+                    // Determine merged source
+                    let mergedSource = 'merged';
+                    if (existingSource === source) {
+                        mergedSource = source;
+                    } else if (existingSource !== source && (existingSource === 'shodan' || existingSource === 'global')) {
+                        mergedSource = 'merged';
+                    }
+                    
+                    // Take max risk score
+                    const existingRisk = existingProps.risk_score || existing.risk_score || 0;
+                    const newRisk = props.risk_score || device.risk_score || 0;
+                    const maxRisk = Math.max(existingRisk, newRisk);
+                    
+                    // Combine ports
+                    const existingPorts = existingProps.ports || existing.ports || [];
+                    const newPorts = props.ports || device.ports || [];
+                    const combinedPorts = [...new Set([...existingPorts, ...newPorts])];
+                    
+                    // Combine CVEs
+                    const existingCves = existingProps.cve_list || existing.cve_list || [];
+                    const newCves = props.cve_list || device.cve_list || [];
+                    const combinedCves = [...new Set([...existingCves, ...newCves])];
+                    
+                    // Update merged device
+                    if (existing.properties) {
+                        existing.properties.source = mergedSource;
+                        existing.properties.risk_score = maxRisk;
+                        existing.properties.ports = combinedPorts;
+                        existing.properties.cve_list = combinedCves;
+                    } else {
+                        existing.source = mergedSource;
+                        existing.risk_score = maxRisk;
+                        existing.ports = combinedPorts;
+                        existing.cve_list = combinedCves;
+                    }
+                } else {
+                    // New device
+                    ipMap.set(ip, device);
+                }
+            });
+            
+            return Array.from(ipMap.values());
+        }
+
+        function updateMap() {
+            if (!CONFIG.map) {
+                // Demo mode - just update stats
+                return;
+            }
+
+            // Filter devices based on current filters
+            const filtered = Array.from(CONFIG.devices.values()).filter(device => {
+                const props = device.properties || device;
+                const source = props.source || device.source || 'unknown';
+                const risk = props.risk_score || device.risk_score || 0;
+                
+                // Source filter
+                if (source === 'shodan' && !CONFIG.filters.sources.shodan) return false;
+                if (source === 'global' && !CONFIG.filters.sources.global) return false;
+                if (source === 'merged' && !CONFIG.filters.sources.merged) return false;
+                
+                // Risk filter
+                if (risk < CONFIG.filters.minRisk / 100) return false;
+                if (risk > CONFIG.filters.maxRisk / 100) return false;
+                
+                // Country filter
+                if (CONFIG.filters.country) {
+                    const country = props.country || device.country || '';
+                    if (!country.toLowerCase().includes(CONFIG.filters.country.toLowerCase())) return false;
+                }
+                
+                // Port filter
+                if (CONFIG.filters.port) {
+                    const ports = props.ports || device.ports || [];
+                    if (!ports.includes(CONFIG.filters.port)) return false;
+                }
+                
+                // Vendor filter
+                if (CONFIG.filters.vendor) {
+                    const vendor = (props.vendor || device.vendor || '').toLowerCase();
+                    const model = (props.model || device.model || '').toLowerCase();
+                    const search = CONFIG.filters.vendor.toLowerCase();
+                    if (!vendor.includes(search) && !model.includes(search)) return false;
+                }
+                
+                return true;
+            });
+
+            // Convert to GeoJSON
+            const geojson = {
+                type: 'FeatureCollection',
+                features: filtered.map(device => {
+                    const props = device.properties || device;
+                    const lat = props.lat || device.lat;
+                    const lon = props.lon || device.lon;
+                    const id = props.device_id || device.device_id || props.ip || device.ip;
+                    
+                    return {
+                        type: 'Feature',
+                        geometry: {
+                            type: 'Point',
+                            coordinates: [lon, lat]
+                        },
+                        properties: {
+                            device_id: id,
+                            ip: props.ip || device.ip,
+                            source: props.source || device.source || 'unknown',
+                            risk_score: props.risk_score || device.risk_score || 0,
+                            risk_level: props.risk_level || device.risk_level || 'Unknown',
+                            vendor: props.vendor || device.vendor,
+                            model: props.model || device.model,
+                            ports: props.ports || device.ports || [],
+                            cve_list: props.cve_list || device.cve_list || [],
+                            first_seen: props.first_seen || device.first_seen
+                        }
+                    };
+                })
+            };
+
+            // Update map source
+            if (CONFIG.map && CONFIG.map.getSource('devices')) {
+                CONFIG.map.getSource('devices').setData(geojson);
+            }
+        }
+
+        // ============================================================================
+        // POPUP
+        // ============================================================================
+        async function showDevicePopup(lngLat, deviceId) {
+            const device = CONFIG.deviceIndex.get(deviceId);
+            if (!device) {
+                // Try to fetch from API
+                try {
+                    const response = await fetch(`${CONFIG.apiBase}/device/${deviceId}`);
+                    if (response.ok) {
+                        const deviceData = await response.json();
+                        showPopupContent(lngLat, deviceData);
+                    }
+                } catch (e) {
+                    console.error('Failed to fetch device:', e);
+                }
+                return;
+            }
+
+            const props = device.properties || device;
+            showPopupContent(lngLat, props);
+        }
+
+        function showPopupContent(lngLat, device) {
+            const risk = device.risk_score || 0;
+            const riskLevel = device.risk_level || (risk >= 0.75 ? 'High' : risk >= 0.45 ? 'Medium' : 'Low');
+            const riskClass = risk >= 0.75 ? 'high' : risk >= 0.45 ? 'medium' : 'low';
+            
+            const source = device.source || 'unknown';
+            const sourceColor = source === 'shodan' ? var(--shodan-blue) : 
+                               source === 'global' ? var(--global-orange) : 
+                               var(--merged-purple);
+
+            const html = `
+                <div class="popup-header">
+                    <div class="popup-title">${device.ip || 'Unknown'}</div>
+                    <button class="popup-close" onclick="closePopup()">×</button>
+                </div>
+                
+                <div class="popup-section">
+                    <div class="popup-section-title">Device Information</div>
+                    <div class="popup-info-grid">
+                        <span class="popup-info-label">Source:</span>
+                        <span style="color: ${sourceColor};">${source.toUpperCase()}</span>
+                        <span class="popup-info-label">Vendor:</span>
+                        <span>${device.vendor || 'Unknown'}</span>
+                        <span class="popup-info-label">Model:</span>
+                        <span>${device.model || 'Unknown'}</span>
+                        <span class="popup-info-label">Firmware:</span>
+                        <span>${device.firmware || device.firmwareVersion || 'Unknown'}</span>
+                        <span class="popup-info-label">Country:</span>
+                        <span>${device.country || 'Unknown'}</span>
+                    </div>
+                </div>
+
+                <div class="popup-section">
+                    <div class="popup-section-title">Risk Assessment</div>
+                    <div class="risk-gauge">
+                        <div class="risk-gauge-fill ${riskClass}" style="width: ${risk * 100}%"></div>
+                    </div>
+                    <div style="text-align: center; margin-top: 0.5rem;">
+                        <strong>${(risk * 100).toFixed(1)}%</strong> - ${riskLevel}
+                    </div>
+                </div>
+
+                <div class="popup-section">
+                    <div class="popup-section-title">Open Ports</div>
+                    <div>${(device.ports || []).length > 0 ? device.ports.join(', ') : 'None'}</div>
+                </div>
+
+                <div class="popup-section">
+                    <div class="popup-section-title">Top Vulnerabilities</div>
+                    <ul class="cve-list">
+                        ${(device.cve_list || []).slice(0, 3).map(cve => 
+                            `<li class="cve-item">
+                                <a href="https://cve.mitre.org/cgi-bin/cvename.cgi?name=${cve}" target="_blank">${cve}</a>
+                            </li>`
+                        ).join('') || '<li class="cve-item">No CVEs found</li>'}
+                    </ul>
+                </div>
+
+                <div class="popup-section">
+                    <div class="popup-section-title">Canonical JSON</div>
+                    <div class="canonical-panel">
+                        <div class="canonical-json" id="canonicalJson-${device.device_id || device.ip}">Computing...</div>
+                    </div>
+                    <button class="btn btn-sm btn-secondary" onclick="copyCanonical('${device.device_id || device.ip}')" style="margin-top: 0.5rem; width: 100%;">
+                        📋 Copy Canonical JSON
+                    </button>
+                </div>
+
+                <div class="popup-actions">
+                    <button class="btn btn-sm btn-primary" onclick="reportDevice('${device.device_id || device.id || device.ip}')">
+                        📧 Report
+                    </button>
+                    <button class="btn btn-sm btn-secondary" onclick="verifyDevice('${device.device_id || device.id || device.ip}')">
+                        ✓ Verify
+                    </button>
+                    <button class="btn btn-sm btn-secondary" onclick="showDeviceHistory('${device.device_id || device.id || device.ip}')">
+                        📊 History
+                    </button>
+                </div>
+            `;
+
+            // Compute canonical JSON
+            setTimeout(() => {
+                const canonical = toCanonicalJsonString(device);
+                const jsonEl = document.getElementById(`canonicalJson-${device.device_id || device.ip}`);
+                if (jsonEl) {
+                    jsonEl.textContent = canonical;
+                }
+            }, 100);
+
+            // Create popup
+            if (CONFIG.map) {
+                new mapboxgl.Popup()
+                    .setLngLat(lngLat)
+                    .setHTML(html)
+                    .addTo(CONFIG.map);
+            } else {
+                // Demo mode - show in alert
+                alert(`Device: ${device.ip}\nRisk: ${(risk * 100).toFixed(1)}%\nSource: ${source}`);
+            }
+        }
+
+        function closePopup() {
+            // Popups are managed by Mapbox, this is called from popup close button
+        }
+
+        // ============================================================================
+        // WEBSOCKET
+        // ============================================================================
+        function connectWebSocket() {
+            // Always try to connect to real WebSocket - no demo simulation
+
+            try {
+                const socket = new SockJS(`${CONFIG.wsBase}/ws`);
+                const stompClient = Stomp.over(socket);
+                stompClient.debug = null;
+
+                stompClient.connect({}, () => {
+                    updateConnectionStatus('connected', 'Connected');
+                    
+                    stompClient.subscribe('/topic/scans', (message) => {
+                        const event = JSON.parse(message.body);
+                        handleWebSocketEvent(event);
+                    });
+                }, (error) => {
+                    updateConnectionStatus('disconnected', 'Disconnected');
+                    setTimeout(connectWebSocket, 5000); // Retry after 5s
+                });
+
+                CONFIG.wsClient = stompClient;
+            } catch (e) {
+                console.error('WebSocket connection failed:', e);
+                updateConnectionStatus('disconnected', 'Connection Failed');
+            }
+        }
+
+        function handleWebSocketEvent(event) {
+            if (event.type === 'device_found' && event.device) {
+                addDeviceToMap(event.device, event.source || 'unknown');
+            } else if (event.source && event.device) {
+                // Scan result format
+                addDeviceToMap(event.device, event.source);
+            }
+        }
+
+        function addDeviceToMap(deviceData, source) {
+            const device = {
+                properties: {
+                    device_id: deviceData.id || deviceData.device_id,
+                    ip: deviceData.ip,
+                    source: source,
+                    risk_score: deviceData.risk_score || 0,
+                    risk_level: deviceData.risk_level,
+                    vendor: deviceData.vendor,
+                    model: deviceData.model,
+                    ports: deviceData.ports || [],
+                    cve_list: deviceData.vulns || deviceData.cve_list || []
+                },
+                geometry: {
+                    type: 'Point',
+                    coordinates: [deviceData.lon || deviceData.location?.lon, deviceData.lat || deviceData.location?.lat]
+                }
+            };
+
+            const ip = device.properties.ip;
+            CONFIG.devices.set(ip, device);
+            if (device.properties.device_id) {
+                CONFIG.deviceIndex.set(device.properties.device_id, device);
+            }
+
+            updateMap();
+            updateStats();
+            
+            // Animate new device (bloom effect)
+            if (CONFIG.map) {
+                CONFIG.map.flyTo({
+                    center: device.geometry.coordinates,
+                    zoom: Math.max(CONFIG.map.getZoom(), 10),
+                    duration: 1000
+                });
+            }
+        }
+
+        function simulateWebSocketEvents() {
+            // WebSocket simulation disabled - uses real backend WebSocket only
+            // No sample data simulation
+        }
+
+        function updateConnectionStatus(status, text) {
+            const badge = document.getElementById('connectionStatus');
+            badge.textContent = text;
+            badge.className = `status-badge ${status}`;
+        }
+
+        // ============================================================================
+        // FILTERS
+        // ============================================================================
+        function setupFilters() {
+            // Source checkboxes
+            document.getElementById('filterShodan').addEventListener('change', (e) => {
+                CONFIG.filters.sources.shodan = e.target.checked;
+                updateMap();
+            });
+            document.getElementById('filterGlobal').addEventListener('change', (e) => {
+                CONFIG.filters.sources.global = e.target.checked;
+                updateMap();
+            });
+            document.getElementById('filterMerged').addEventListener('change', (e) => {
+                CONFIG.filters.sources.merged = e.target.checked;
+                updateMap();
+            });
+
+            // Risk sliders
+            const minRisk = document.getElementById('minRisk');
+            const maxRisk = document.getElementById('maxRisk');
+            const minRiskValue = document.getElementById('minRiskValue');
+            const maxRiskValue = document.getElementById('maxRiskValue');
+
+            minRisk.addEventListener('input', (e) => {
+                const value = parseInt(e.target.value);
+                CONFIG.filters.minRisk = value;
+                minRiskValue.textContent = value;
+                if (value > CONFIG.filters.maxRisk) {
+                    maxRisk.value = value;
+                    CONFIG.filters.maxRisk = value;
+                    maxRiskValue.textContent = value;
+                }
+                updateMap();
+            });
+
+            maxRisk.addEventListener('input', (e) => {
+                const value = parseInt(e.target.value);
+                CONFIG.filters.maxRisk = value;
+                maxRiskValue.textContent = value;
+                if (value < CONFIG.filters.minRisk) {
+                    minRisk.value = value;
+                    CONFIG.filters.minRisk = value;
+                    minRiskValue.textContent = value;
+                }
+                updateMap();
+            });
+
+            // Text filters
+            let filterTimeout;
+            ['filterCountry', 'filterPort', 'filterVendor'].forEach(id => {
+                document.getElementById(id).addEventListener('input', (e) => {
+                    clearTimeout(filterTimeout);
+                    filterTimeout = setTimeout(() => {
+                        if (id === 'filterCountry') CONFIG.filters.country = e.target.value;
+                        if (id === 'filterPort') CONFIG.filters.port = e.target.value ? parseInt(e.target.value) : null;
+                        if (id === 'filterVendor') CONFIG.filters.vendor = e.target.value;
+                        updateMap();
+                    }, 300);
+                });
+            });
+        }
+
+        // ============================================================================
+        // STATS
+        // ============================================================================
+        function updateStats() {
+            const devices = Array.from(CONFIG.devices.values());
+            const shodan = devices.filter(d => {
+                const s = (d.properties || d).source || d.source;
+                return s === 'shodan';
+            }).length;
+            const global = devices.filter(d => {
+                const s = (d.properties || d).source || d.source;
+                return s === 'global';
+            }).length;
+            const highRisk = devices.filter(d => {
+                const risk = (d.properties || d).risk_score || d.risk_score || 0;
+                return risk >= 0.75;
+            }).length;
+
+            document.getElementById('statTotal').textContent = devices.length;
+            document.getElementById('statShodan').textContent = shodan;
+            document.getElementById('statGlobal').textContent = global;
+            document.getElementById('statHighRisk').textContent = highRisk;
+        }
+
+        // ============================================================================
+        // ACTIONS
+        // ============================================================================
+        function refreshDevices() {
+            loadDevices();
+            showToast('Refreshing devices...', 'info');
+        }
+
+        function exportGeoJSON() {
+            const devices = Array.from(CONFIG.devices.values());
+            const geojson = {
+                type: 'FeatureCollection',
+                features: devices.map(device => {
+                    const props = device.properties || device;
+                    return {
+                        type: 'Feature',
+                        geometry: {
+                            type: 'Point',
+                            coordinates: [props.lon || device.lon, props.lat || device.lat]
+                        },
+                        properties: props
+                    };
+                })
+            };
+
+            const blob = new Blob([JSON.stringify(geojson, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `devices-${Date.now()}.geojson`;
+            a.click();
+            showToast('GeoJSON exported', 'success');
+        }
+
+        function exportCSV() {
+            const devices = Array.from(CONFIG.devices.values());
+            const headers = ['IP', 'Source', 'Vendor', 'Model', 'Risk Score', 'Risk Level', 'Ports', 'CVEs', 'Country', 'First Seen'];
+            const rows = devices.map(device => {
+                const props = device.properties || device;
+                return [
+                    props.ip || device.ip || '',
+                    props.source || device.source || '',
+                    props.vendor || device.vendor || '',
+                    props.model || device.model || '',
+                    (props.risk_score || device.risk_score || 0).toFixed(2),
+                    props.risk_level || device.risk_level || '',
+                    (props.ports || device.ports || []).join(';'),
+                    (props.cve_list || device.cve_list || []).join(';'),
+                    props.country || device.country || '',
+                    props.first_seen || device.first_seen || ''
+                ].map(v => `"${v}"`).join(',');
+            });
+
+            const csv = [headers.join(','), ...rows].join('\n');
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `devices-${Date.now()}.csv`;
+            a.click();
+            showToast('CSV exported', 'success');
+        }
+
+        async function suggestScans() {
+            try {
+                const response = await fetch(`${CONFIG.apiBase}/scan/suggest`);
+                if (response.ok) {
+                    const data = await response.json();
+                    showToast(`Found ${data.total_suggestions || 0} suggestions`, 'success');
+                    console.log('Suggestions:', data);
+                }
+            } catch (e) {
+                showToast('Failed to get suggestions', 'error');
+            }
+        }
+
+        function togglePresentationMode() {
+            document.body.classList.toggle('presentation-mode');
+            showToast('Presentation mode toggled', 'info');
+        }
+
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('open');
+        }
+
+        function fitBounds() {
+            if (!CONFIG.map) return;
+            const devices = Array.from(CONFIG.devices.values());
+            if (devices.length === 0) return;
+
+            const coordinates = devices
+                .map(d => {
+                    const props = d.properties || d;
+                    return [props.lon || d.lon, props.lat || d.lat];
+                })
+                .filter(c => c[0] && c[1]);
+
+            if (coordinates.length === 0) return;
+
+            const bounds = coordinates.reduce((bounds, coord) => {
+                return bounds.extend(coord);
+            }, new mapboxgl.LngLatBounds(coordinates[0], coordinates[0]));
+
+            CONFIG.map.fitBounds(bounds, { padding: 50 });
+        }
+
+        function resetFilters() {
+            CONFIG.filters = {
+                sources: { shodan: true, global: true, merged: true },
+                minRisk: 0,
+                maxRisk: 100,
+                country: '',
+                port: null,
+                vendor: ''
+            };
+
+            document.getElementById('filterShodan').checked = true;
+            document.getElementById('filterGlobal').checked = true;
+            document.getElementById('filterMerged').checked = true;
+            document.getElementById('minRisk').value = 0;
+            document.getElementById('maxRisk').value = 100;
+            document.getElementById('minRiskValue').textContent = 0;
+            document.getElementById('maxRiskValue').textContent = 100;
+            document.getElementById('filterCountry').value = '';
+            document.getElementById('filterPort').value = '';
+            document.getElementById('filterVendor').value = '';
+
+            updateMap();
+        }
+
+        async function reportDevice(deviceId) {
+            const device = CONFIG.deviceIndex.get(deviceId);
+            if (!device) {
+                showToast('Device not found', 'error');
+                return;
+            }
+
+            const email = prompt('Enter contact email (optional):');
+            const notes = prompt('Enter notes (optional):');
+
+            try {
+                const response = await fetch(`${CONFIG.apiBase}/device/${deviceId}/report`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contact_email: email || null,
+                        notes: notes || ''
+                    })
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    showToast(`Report created: ${data.report_id}`, 'success');
+                } else {
+                    showToast('Failed to create report', 'error');
+                }
+            } catch (e) {
+                showToast('Error creating report', 'error');
+            }
+        }
+
+        async function verifyDevice(deviceId) {
+            try {
+                const response = await fetch(`${CONFIG.apiBase}/device/${deviceId}/verify`, {
+                    method: 'POST'
+                });
+                if (response.ok) {
+                    const data = await response.json();
+                    showToast(data.match ? 'Verification passed' : 'Verification failed', data.match ? 'success' : 'error');
+                }
+            } catch (e) {
+                showToast('Verification error', 'error');
+            }
+        }
+
+        function showDeviceHistory(deviceId) {
+            showToast('Device history feature coming soon', 'info');
+        }
+
+        function copyCanonical(deviceId) {
+            const jsonEl = document.getElementById(`canonicalJson-${deviceId}`);
+            if (jsonEl) {
+                navigator.clipboard.writeText(jsonEl.textContent);
+                showToast('Canonical JSON copied to clipboard', 'success');
+            }
+        }
+
+        // ============================================================================
+        // REPLAY/TIMELINE
+        // ============================================================================
+        function initReplay() {
+            const devices = Array.from(CONFIG.devices.values());
+            CONFIG.replayData = devices
+                .map(d => {
+                    const props = d.properties || d;
+                    const firstSeen = props.first_seen || d.first_seen;
+                    return {
+                        device: d,
+                        timestamp: firstSeen ? new Date(firstSeen).getTime() : Date.now()
+                    };
+                })
+                .sort((a, b) => a.timestamp - b.timestamp);
+
+            if (CONFIG.replayData.length > 0) {
+                document.getElementById('timelineContainer').style.display = 'block';
+                const slider = document.getElementById('timelineSlider');
+                slider.max = CONFIG.replayData.length - 1;
+                slider.value = 0;
+                updateTimelineInfo();
+            }
+        }
+
+        function toggleReplay() {
+            if (CONFIG.replayInterval) {
+                clearInterval(CONFIG.replayInterval);
+                CONFIG.replayInterval = null;
+                document.getElementById('replayBtn').textContent = '▶ Play';
+            } else {
+                startReplay();
+                document.getElementById('replayBtn').textContent = '⏸ Pause';
+            }
+        }
+
+        function startReplay() {
+            const slider = document.getElementById('timelineSlider');
+            const max = parseInt(slider.max);
+            
+            CONFIG.replayInterval = setInterval(() => {
+                if (CONFIG.replayIndex >= max) {
+                    clearInterval(CONFIG.replayInterval);
+                    CONFIG.replayInterval = null;
+                    document.getElementById('replayBtn').textContent = '▶ Play';
+                    return;
+                }
+                
+                CONFIG.replayIndex++;
+                slider.value = CONFIG.replayIndex;
+                updateReplayFrame();
+            }, 1000 / CONFIG.replaySpeed);
+        }
+
+        function setReplaySpeed(speed) {
+            CONFIG.replaySpeed = speed;
+            if (CONFIG.replayInterval) {
+                clearInterval(CONFIG.replayInterval);
+                startReplay();
+            }
+        }
+
+        function updateReplayFrame() {
+            const device = CONFIG.replayData[CONFIG.replayIndex];
+            if (device && CONFIG.map) {
+                const props = device.device.properties || device.device;
+                CONFIG.map.flyTo({
+                    center: [props.lon || device.device.lon, props.lat || device.device.lat],
+                    zoom: 12,
+                    duration: 500
+                });
+                showDevicePopup([props.lon || device.device.lon, props.lat || device.device.lat], 
+                              props.device_id || device.device.device_id);
+            }
+            updateTimelineInfo();
+        }
+
+        function updateTimelineInfo() {
+            const info = document.getElementById('timelineInfo');
+            if (CONFIG.replayData.length === 0) {
+                info.textContent = 'No timeline data';
+                return;
+            }
+            const current = CONFIG.replayData[CONFIG.replayIndex];
+            const total = CONFIG.replayData.length;
+            const date = current ? new Date(current.timestamp).toLocaleString() : 'N/A';
+            info.textContent = `${CONFIG.replayIndex + 1} / ${total} - ${date}`;
+        }
+
+        function closeTimeline() {
+            document.getElementById('timelineContainer').style.display = 'none';
+            if (CONFIG.replayInterval) {
+                clearInterval(CONFIG.replayInterval);
+                CONFIG.replayInterval = null;
+            }
+        }
+
+        // ============================================================================
+        // HASH TEST
+        // ============================================================================
+        const HASH_TEST_VECTORS = [
+            { input: {}, expected: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" },
+            { input: { a: 1, b: 2 }, expected: "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb" },
+            { input: { b: 2, a: 1 }, expected: "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb" },
+            { input: { cameraId: "CAM-001", timestamp: "2024-01-15T00:00:00Z" }, expected: null },
+            { input: { ip: "192.168.1.100", vendor: "Hikvision", risk: 0.85 }, expected: null }
+        ];
+
+        async function runHashTests() {
+            const results = [];
+            for (const vector of HASH_TEST_VECTORS) {
+                const canonical = toCanonicalJsonString(vector.input);
+                const hash = await sha256Hex(canonical);
+                results.push({ vector, canonical, hash });
+            }
+            
+            const panel = document.getElementById('hashTestResults');
+            panel.innerHTML = results.map((r, i) => `
+                <div class="hash-test-vector">
+                    <div class="hash-test-input">Input ${i + 1}: ${JSON.stringify(r.vector.input)}</div>
+                    <div class="hash-test-input">Canonical: ${r.canonical}</div>
+                    <div class="hash-test-result">Hash: ${r.hash}</div>
+                    ${r.vector.expected ? `<div style="color: ${r.hash === r.vector.expected ? '#10b981' : '#ef4444'};">
+                        Expected: ${r.vector.expected} ${r.hash === r.vector.expected ? '✓' : '✗'}
+                    </div>` : ''}
+                </div>
+            `).join('');
+        }
+
+        function showHashTest() {
+            const panel = document.getElementById('hashTestPanel');
+            panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+        }
+
+        // ============================================================================
+        // UTILITIES
+        // ============================================================================
+        function showToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.textContent = message;
+            toast.style.borderLeftColor = type === 'success' ? '#10b981' : type === 'error' ? '#ef4444' : '#3b82f6';
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        // Initialize on load
+        window.addEventListener('load', init);
+    </script>
+</body>
+</html>

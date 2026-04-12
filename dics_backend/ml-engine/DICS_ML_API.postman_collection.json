@@ -1,0 +1,107 @@
+{
+  "info": {
+    "name": "DICS ML API",
+    "description": "Collection for testing DICS ML prediction endpoints",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:8080/api/ml/health",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "8080",
+          "path": ["api", "ml", "health"]
+        }
+      }
+    },
+    {
+      "name": "Model Status",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:8080/api/ml/status",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "8080",
+          "path": ["api", "ml", "status"]
+        }
+      }
+    },
+    {
+      "name": "Predict - Hikvision Camera",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"device_id\": \"CAM-001\",\n  \"ip_address\": \"192.168.1.100\",\n  \"vendor\": \"Hikvision\",\n  \"model\": \"DS-2CD2T47G1-L\",\n  \"firmware_version\": \"v5.6.0\",\n  \"firmware_age_days\": 180,\n  \"open_ports\": 5,\n  \"cve_count\": 3,\n  \"max_cvss_score\": 7.5,\n  \"port_list\": [80, 443, 554, 8000, 8080],\n  \"network_flows\": 1000,\n  \"bytes_sent\": 1048576,\n  \"bytes_received\": 2097152,\n  \"packets_sent\": 5000,\n  \"packets_received\": 10000,\n  \"duration_seconds\": 3600.0,\n  \"protocol\": \"TCP\",\n  \"service\": \"HTTP\"\n}"
+        },
+        "url": {
+          "raw": "http://localhost:8080/api/ml/predict",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "8080",
+          "path": ["api", "ml", "predict"]
+        }
+      }
+    },
+    {
+      "name": "Predict - Minimal Request",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"device_id\": \"test-device-001\",\n  \"open_ports\": 5,\n  \"cve_count\": 3,\n  \"max_cvss_score\": 7.5\n}"
+        },
+        "url": {
+          "raw": "http://localhost:8080/api/ml/predict",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "8080",
+          "path": ["api", "ml", "predict"]
+        }
+      }
+    },
+    {
+      "name": "Predict - High Risk Device",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"device_id\": \"HIGH-RISK-001\",\n  \"ip_address\": \"192.168.1.200\",\n  \"vendor\": \"Unknown\",\n  \"model\": \"Unknown\",\n  \"firmware_version\": \"v1.0.0\",\n  \"firmware_age_days\": 2000,\n  \"open_ports\": 50,\n  \"cve_count\": 25,\n  \"max_cvss_score\": 9.8,\n  \"port_list\": [22, 23, 80, 443, 554, 8080, 8888, 9999],\n  \"network_flows\": 10000,\n  \"bytes_sent\": 1073741824,\n  \"bytes_received\": 2147483648,\n  \"packets_sent\": 50000,\n  \"packets_received\": 100000,\n  \"duration_seconds\": 7200.0,\n  \"protocol\": \"TCP\",\n  \"service\": \"HTTP\"\n}"
+        },
+        "url": {
+          "raw": "http://localhost:8080/api/ml/predict",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "8080",
+          "path": ["api", "ml", "predict"]
+        }
+      }
+    }
+  ]
+}
+

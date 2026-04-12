@@ -1,0 +1,48 @@
+[
+  {
+    "edge_id": "EDGE-001",
+    "public_key_id": "edge-001-pub",
+    "metadata": {
+      "camera_id": "CAM-001",
+      "dvr_id": "CAM-001",
+      "segment_start": "2025-12-08T16:14:53.029975Z",
+      "segment_end": "2025-12-08T17:14:53.029975Z",
+      "duration_seconds": 3600,
+      "file_size_bytes": 742787,
+      "file_name": "CAM-001_004.mp4",
+      "filesystem_mod_time": "2025-12-09T07:46:15.367184",
+      "metadata_version": "1.0",
+      "video_checksum": "dd787a188bd4ab2452a6703a7a05b7ce12d689be789101e7091192eb3465cf67"
+    },
+    "metadata_hash": "d944e9cf620f55f2487903d4f8fc9084615c82ac4905bc6250283adeb3d253cd",
+    "signature": "MEUCIQDxa8rdxFa0nWM18QCQ97L8BKektlfDRQ9mrpDYqgmPFAIgTS2YaSvuDojjLdKep2zrSuoIiAl6ttX101tp/C6yAgs=",
+    "file_checksums": {
+      "full_sha256": "dd787a188bd4ab2452a6703a7a05b7ce12d689be789101e7091192eb3465cf67",
+      "merkle_root": "dd787a188bd4ab2452a6703a7a05b7ce12d689be789101e7091192eb3465cf67"
+    },
+    "timestamp": "2025-12-09T10:01:12.113354Z"
+  },
+  {
+    "edge_id": "EDGE-001",
+    "public_key_id": "edge-001-pub",
+    "metadata": {
+      "camera_id": "CAM-001",
+      "dvr_id": "CAM-001",
+      "segment_start": "2025-12-08T16:16:19.374055Z",
+      "segment_end": "2025-12-08T17:16:19.374055Z",
+      "duration_seconds": 3600,
+      "file_size_bytes": 758473,
+      "file_name": "CAM-001_006.mp4",
+      "filesystem_mod_time": "2025-12-09T07:47:13.515219",
+      "metadata_version": "1.0",
+      "video_checksum": "2c9ccc17f1272aedce6f4a532c192ba9cfa246a3b8ff5eb44630978191b103cf"
+    },
+    "metadata_hash": "17b4a371a5754e592eea1191c96a109b5edfdc649557615227477cbfb914d2a1",
+    "signature": "MEUCIQDqlgln4J7pRFNQyTeiqpXonjKZ2s4Q7L3ZmUCGCm8TjAIgTUNNToZMdmpRq/kLe3BWHMjoBNMz/Hn9OPBaDUIZ5u4=",
+    "file_checksums": {
+      "full_sha256": "2c9ccc17f1272aedce6f4a532c192ba9cfa246a3b8ff5eb44630978191b103cf",
+      "merkle_root": "2c9ccc17f1272aedce6f4a532c192ba9cfa246a3b8ff5eb44630978191b103cf"
+    },
+    "timestamp": "2025-12-09T10:01:41.412524Z"
+  }
+]

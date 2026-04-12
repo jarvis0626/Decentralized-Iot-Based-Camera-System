@@ -1,0 +1,90 @@
+# Development Profile - Uses H2 In-Memory Database (No PostgreSQL needed!)
+# To use this profile, run: mvn spring-boot:run -Dspring-boot.run.profiles=dev
+
+server:
+  port: 9090
+
+spring:
+  datasource:
+    url: jdbc:h2:mem:testdb
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: 
+  
+  # File upload configuration for PCAP files
+  servlet:
+    multipart:
+      max-file-size: 500MB
+      max-request-size: 500MB
+      enabled: true
+  
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+  
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.H2Dialect
+
+# =============================
+# DICS — Discovery Configuration
+# =============================
+dics:
+  discovery:
+    default-target: "192.168.1.0/24"
+  seeder:
+    enabled: false
+
+  nmap:
+    path: "C:\\Program Files (x86)\\Nmap\\nmap.exe"
+    timeout-sec: 600
+
+  nvd:
+    base-url: "https://services.nvd.nist.gov/rest/json/v2/cves?keywordSearch={keyword}"
+  masscan:
+    path: "C:\\masscan\\masscan\\bin\\masscan.exe"
+    rate: 10000
+    ports: "80,443,22,23,554,8000,8080,8888"
+    timeout-sec: 60
+
+  video-integrity:
+    enabled: ${DICS_VIDEO_INTEGRITY_ENABLED:true}
+    simulate-video-checksum: ${DICS_VIDEO_INTEGRITY_SIMULATE_CHECKSUM:true}
+    morning-cron: ${DICS_VIDEO_INTEGRITY_MORNING_CRON:0 5 0 * * ?}
+    evening-cron: ${DICS_VIDEO_INTEGRITY_EVENING_CRON:0 5 0 * * ?}
+
+  blockchain:
+    enabled: ${DICS_BLOCKCHAIN_ENABLED:false}
+    mode: ${DICS_BLOCKCHAIN_MODE:simulated}
+
+  ml:
+    # TensorFlow Serving (DISABLED - not used)
+    tf-serving-url: ${TF_SERVING_URL:http://localhost:8501}
+    model-name: ${TF_SERVING_MODEL_NAME:vuln_predictor}
+    timeout-seconds: ${TF_SERVING_TIMEOUT:30}
+    warmup-enabled: ${ML_WARMUP_ENABLED:false}
+    health-check-enabled: ${ML_HEALTH_CHECK_ENABLED:false}
+    health-check-interval-seconds: ${ML_HEALTH_CHECK_INTERVAL:30}
+    health-check-timeout-seconds: ${ML_HEALTH_CHECK_TIMEOUT:5}
+    # FastAPI ML Engine (required - for PCAP analysis)
+    fastapi-url: ${FASTAPI_URL:http://localhost:8000}
+    pcap-timeout-seconds: ${PCAP_TIMEOUT:600}
+
+logging:
+  level:
+    root: INFO
+    org.hibernate.SQL: DEBUG
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+

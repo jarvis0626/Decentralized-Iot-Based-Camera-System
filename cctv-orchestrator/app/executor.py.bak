@@ -1,0 +1,154 @@
+﻿# app/executor.py
+import os
+import json
+import logging
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+from typing import List
+
+from apscheduler.schedulers.background import BackgroundScheduler
+
+from .connectors import add_ip_to_nft_set, remove_ip_from_nft_set
+
+logger = logging.getLogger("executor")
+
+# Use UTC everywhere inside this module
+UTC = timezone.utc
+
+# Minimum delay for rollback if computed rollback is <= now
+MIN_ROLLBACK_DELAY = timedelta(seconds=30)
+
+# Scheduler: a single background scheduler instance
+scheduler = BackgroundScheduler(timezone=ZoneInfo("UTC"))
+scheduler.start()
+
+def _iso_utc(dt: datetime) -> str:
+    """Return ISO8601 string for a timezone-aware UTC datetime."""
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=UTC)
+    return dt.astimezone(UTC).isoformat()
+
+def compute_rollback_time(event_timestamp_str: str, ttl_seconds: int) -> datetime:
+    """
+    Compute rollback_time (timezone-aware UTC) from an event timestamp string and TTL in seconds.
+    If event_timestamp_str is None or invalid, use now.
+    """
+    now = datetime.now(UTC)
+    try:
+        # try parsing RFC3339/ISO format (assume it may contain timezone)
+        event_time = datetime.fromisoformat(event_timestamp_str) if event_timestamp_str else now
+        # make timezone-aware: if no tzinfo assume UTC
+        if event_time.tzinfo is None:
+            event_time = event_time.replace(tzinfo=UTC)
+        # convert to UTC
+        event_time = event_time.astimezone(UTC)
+    except Exception:
+        event_time = now
+
+    desired = event_time + timedelta(seconds=ttl_seconds)
+    # ensure the rollback is in the future with a minimum delay
+    if desired <= now:
+        scheduled = now + MIN_ROLLBACK_DELAY
+    else:
+        scheduled = desired
+
+    return scheduled
+
+def _rollback_remove_ip(gateway_ip: str, gateway_user: str, gateway_pw: str, set_name: str, ip: str):
+    """Function executed by APScheduler to remove an IP from the set."""
+    try:
+        success, res = remove_ip_from_nft_set(gateway_ip, gateway_user, gateway_pw, set_name, ip)
+        if success:
+            logger.info("Rollback removed ip %s: %s", ip, res)
+        else:
+            logger.warning("Rollback failed to remove ip %s: %s", ip, res)
+    except Exception as e:
+        logger.exception("Rollback exception for ip %s: %s", ip, e)
+
+def schedule_rollback(proposal_id: str, event_timestamp: str, ttl_seconds: int, gateway_ip: str, gateway_user: str, gateway_pw: str, set_name: str, ip: str):
+    """
+    Schedule the rollback job for an IP.
+    - proposal_id is used as part of job id for traceability.
+    - event_timestamp should be ISO formatted string (if available).
+    - ttl_seconds is how long to keep the block.
+    """
+    rollback_time = compute_rollback_time(event_timestamp, ttl_seconds)
+    iso_time = _iso_utc(rollback_time)
+    job_id = f"rollback-{proposal_id}-{ip.replace('.', '-')}"
+    logger.info("Scheduling rollback job %s for ip %s at %s (UTC)", job_id, ip, iso_time)
+
+    # remove any previous job with same id
+    try:
+        existing = scheduler.get_job(job_id)
+        if existing:
+            scheduler.remove_job(job_id)
+            logger.info("Removed existing rollback job %s before scheduling new one", job_id)
+    except Exception:
+        # ignore if job doesn't exist
+        pass
+
+    # Schedule the job using timezone-aware run_date
+    scheduler.add_job(
+        _rollback_remove_ip,
+        trigger="date",
+        run_date=rollback_time,
+        args=[gateway_ip, gateway_user, gateway_pw, set_name, ip],
+        id=job_id,
+        replace_existing=True,
+        misfire_grace_time=60  # allow a minute grace
+    )
+    return job_id, iso_time
+
+def execute_actions_from_playbook(proposal_id: str, playbook: dict, event: dict):
+    gateway_ip  = os.environ.get("GATEWAY_IP", "127.0.0.1")
+    gateway_user = os.environ.get("GATEWAY_USER", "kate")
+    gateway_pw   = os.environ.get("GATEWAY_PW", "")
+    set_name     = os.environ.get("NFT_SET_NAME", "blacklist")
+
+    src_ips = event.get("src_ips", [])
+    event_timestamp = event.get("timestamp")
+
+    results = []
+
+    for action in playbook.get("actions", []):
+        atype = action.get("type")
+
+        # SEND NOTIFICATIONS
+        if atype == "notify":
+            logger.info("NOTIFY: channels=%s event_id=%s",
+                        action.get("channels", []),
+                        event.get("event_id"))
+            results.append({"action": "notify", "ok": True})
+            continue
+
+        # BLOCK MULTIPLE IPS
+        if atype == "block_ips":
+            max_ips = action.get("max_ips", 5)
+            ttl     = action.get("ttl", 3600)
+
+            to_block = src_ips[:max_ips]
+
+            for ip in to_block:
+                ok, res = add_ip_to_nft_set(gateway_ip, gateway_user, gateway_pw, set_name, ip)
+                results.append({"action": "block_ip", "ip": ip, "ok": ok, "result": res})
+
+                if ok:
+                    job_id, iso_time = schedule_rollback(
+                        proposal_id,
+                        event_timestamp,
+                        ttl,
+                        gateway_ip,
+                        gateway_user,
+                        gateway_pw,
+                        set_name,
+                        ip
+                    )
+                    logger.info("Rollback scheduled for %s at %s (job=%s)", ip, iso_time, job_id)
+
+            continue
+
+        # UNKNOWN ACTION
+        results.append({"action": atype, "ok": False, "result": "unknown action type"})
+
+    return results
+

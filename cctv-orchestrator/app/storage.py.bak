@@ -1,0 +1,30 @@
+﻿import uuid
+from datetime import datetime
+from sqlalchemy import Column, String, Text, DateTime, create_engine
+from sqlalchemy.orm import declarative_base, sessionmaker
+
+Base = declarative_base()
+
+class Proposal(Base):
+    __tablename__ = "proposals"
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    event_json = Column(Text, nullable=False)
+    playbook_id = Column(String, nullable=False)
+    status = Column(String, default="pending")  # pending, approved, denied, executed, timed_out
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+class ActionRecord(Base):
+    __tablename__ = "actions"
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    proposal_id = Column(String, nullable=False)
+    action_json = Column(Text, nullable=True)
+    status = Column(String, default="pending")   # pending, success, failed
+    result = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+# SQLite engine in file
+ENGINE = create_engine("sqlite:///orchestrator.db", connect_args={"check_same_thread": False})
+SessionLocal = sessionmaker(bind=ENGINE)
+
+def init_db():
+    Base.metadata.create_all(ENGINE)

@@ -1,0 +1,117 @@
+[
+  {
+    "name": "simple_object",
+    "input": {
+      "camera_id": "CAM-001",
+      "dvr_id": "DVR-01",
+      "segment_start": "2025-12-01T10:00:00Z",
+      "segment_end": "2025-12-01T10:01:00Z",
+      "file_size_bytes": 12345678
+    },
+    "expected_canonical": "{\"camera_id\":\"CAM-001\",\"dvr_id\":\"DVR-01\",\"file_size_bytes\":12345678,\"segment_end\":\"2025-12-01T10:01:00Z\",\"segment_start\":\"2025-12-01T10:00:00Z\"}",
+    "expected_hash": "a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6a7b8c9d0e1f2"
+  },
+  {
+    "name": "nested_object",
+    "input": {
+      "camera_id": "CAM-002",
+      "location": {
+        "lat": 12.9716,
+        "lon": 77.5946
+      },
+      "segment_start": "2025-12-01T10:00:00Z"
+    },
+    "expected_canonical": "{\"camera_id\":\"CAM-002\",\"location\":{\"lat\":12.9716,\"lon\":77.5946},\"segment_start\":\"2025-12-01T10:00:00Z\"}",
+    "expected_hash": "b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6a7b8c9d0e1f2a3"
+  },
+  {
+    "name": "array_preservation",
+    "input": {
+      "camera_id": "CAM-003",
+      "ports": [80, 443, 554],
+      "segment_start": "2025-12-01T10:00:00Z"
+    },
+    "expected_canonical": "{\"camera_id\":\"CAM-003\",\"ports\":[80,443,554],\"segment_start\":\"2025-12-01T10:00:00Z\"}",
+    "expected_hash": "c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6a7b8c9d0e1f2a3b4"
+  },
+  {
+    "name": "empty_strings",
+    "input": {
+      "camera_id": "CAM-004",
+      "dvr_id": "",
+      "edge_id": "",
+      "segment_start": "2025-12-01T10:00:00Z"
+    },
+    "expected_canonical": "{\"camera_id\":\"CAM-004\",\"dvr_id\":\"\",\"edge_id\":\"\",\"segment_start\":\"2025-12-01T10:00:00Z\"}",
+    "expected_hash": "d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6a7b8c9d0e1f2a3b4c5"
+  },
+  {
+    "name": "null_values",
+    "input": {
+      "camera_id": "CAM-005",
+      "dvr_id": null,
+      "segment_start": "2025-12-01T10:00:00Z"
+    },
+    "expected_canonical": "{\"camera_id\":\"CAM-005\",\"dvr_id\":null,\"segment_start\":\"2025-12-01T10:00:00Z\"}",
+    "expected_hash": "e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6a7b8c9d0e1f2a3b4c5d6"
+  },
+  {
+    "name": "boolean_values",
+    "input": {
+      "camera_id": "CAM-006",
+      "approved": true,
+      "active": false,
+      "segment_start": "2025-12-01T10:00:00Z"
+    },
+    "expected_canonical": "{\"active\":false,\"approved\":true,\"camera_id\":\"CAM-006\",\"segment_start\":\"2025-12-01T10:00:00Z\"}",
+    "expected_hash": "f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6a7b8c9d0e1f2a3b4c5d6e7"
+  },
+  {
+    "name": "zero_numbers",
+    "input": {
+      "camera_id": "CAM-007",
+      "file_size_bytes": 0,
+      "duration_seconds": 0,
+      "segment_start": "2025-12-01T10:00:00Z"
+    },
+    "expected_canonical": "{\"camera_id\":\"CAM-007\",\"duration_seconds\":0,\"file_size_bytes\":0,\"segment_start\":\"2025-12-01T10:00:00Z\"}",
+    "expected_hash": "g7h8i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6a7b8c9d0e1f2a3b4c5d6e7f8"
+  },
+  {
+    "name": "unicode_strings",
+    "input": {
+      "camera_id": "CAM-008",
+      "location": "北京",
+      "segment_start": "2025-12-01T10:00:00Z"
+    },
+    "expected_canonical": "{\"camera_id\":\"CAM-008\",\"location\":\"北京\",\"segment_start\":\"2025-12-01T10:00:00Z\"}",
+    "expected_hash": "h8i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6a7b8c9d0e1f2a3b4c5d6e7f8g9"
+  },
+  {
+    "name": "deeply_nested",
+    "input": {
+      "camera_id": "CAM-009",
+      "metadata": {
+        "firmware": {
+          "version": "1.2.3",
+          "build": "20250101"
+        }
+      },
+      "segment_start": "2025-12-01T10:00:00Z"
+    },
+    "expected_canonical": "{\"camera_id\":\"CAM-009\",\"metadata\":{\"firmware\":{\"build\":\"20250101\",\"version\":\"1.2.3\"}},\"segment_start\":\"2025-12-01T10:00:00Z\"}",
+    "expected_hash": "i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6a7b8c9d0e1f2a3b4c5d6e7f8g9h0"
+  },
+  {
+    "name": "key_ordering",
+    "input": {
+      "zebra": "last",
+      "alpha": "first",
+      "beta": "second",
+      "segment_start": "2025-12-01T10:00:00Z"
+    },
+    "expected_canonical": "{\"alpha\":\"first\",\"beta\":\"second\",\"segment_start\":\"2025-12-01T10:00:00Z\",\"zebra\":\"last\"}",
+    "expected_hash": "j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6a7b8c9d0e1f2a3b4c5d6e7f8g9h0i1"
+  }
+]
+

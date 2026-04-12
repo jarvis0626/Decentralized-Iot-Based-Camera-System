@@ -1,0 +1,85 @@
+# DICS AI Agent Configuration
+# Copy this file to agent_config.yml and customize as needed
+
+agent:
+  name: "DICS-AI-Agent"
+  version: "1.0.0"
+  log_level: "INFO"
+
+# Decision thresholds for the AI engine
+thresholds:
+  # Alerts with adjusted risk >= this AND confidence >= auto_block_min_confidence
+  # will be automatically blocked
+  auto_block_min_risk: 0.8
+  auto_block_min_confidence: 0.85
+  
+  # Alerts in this range will be escalated for human approval
+  escalate_min_risk: 0.6
+  escalate_max_risk: 0.8
+  
+  # Alerts with risk >= this will be actively monitored
+  monitor_min_risk: 0.5
+  
+  # Alerts below this risk will be ignored
+  ignore_max_risk: 0.3
+
+# Attack type severity weights
+# Higher weight = more severe (risk is multiplied by this)
+attack_type_weights:
+  brute_force: 1.0
+  ddos: 1.2
+  unauthorized_access: 1.1
+  data_exfiltration: 1.3
+  malware: 1.2
+  reconnaissance: 0.8
+  credential_stuffing: 1.0
+  default: 1.0
+
+# Whitelisted IPs - these will never be blocked
+whitelist_ips:
+  - "127.0.0.1"
+  # Add trusted IPs here
+  # - "10.0.0.1"
+
+# Orchestrator connection settings
+orchestrator:
+  base_url: "http://127.0.0.1:8001"
+  timeout_seconds: 30
+  max_retries: 3
+  retry_delay_seconds: 2.0
+  health_check_interval: 60
+
+# Blockchain settings
+blockchain:
+  enabled: true
+  # For production, use real blockchain node
+  # node_url: "http://blockchain-node:8545"
+  store_full_report: false  # If true, stores full report; if false, only hash
+  max_retries: 3
+  retry_delay_seconds: 5.0
+
+# Notification settings
+notifications:
+  slack_webhook: null  # "https://hooks.slack.com/services/..."
+  email_recipients: []
+  pagerduty_key: null
+  escalation_channels:
+    - "slack"
+    - "email"
+
+# Database
+database:
+  url: "sqlite:///ai_agent.db"
+
+# Rate limiting
+rate_limit_per_minute: 100
+
+# Recovery settings
+recovery:
+  enabled: true
+  batch_size: 50
+
+
+
+
+

@@ -1,0 +1,29 @@
+[
+  {
+    "ip_str": "103.56.12.34",
+    "port": 554,
+    "transport": "tcp",
+    "product": "IP Camera",
+    "devicetype": "camera",
+    "data": "RTSP/1.0 200 OK\\nServer: Embedded RTSP\\nWWW-Authenticate: Basic realm=\"camera\"",
+    "cpe": ["cpe:/a:generic:ip_camera:1.0"],
+    "org": "ExampleNet",
+    "asn": "AS13335",
+    "isp": "Example ISP",
+    "location": { "country_name": "India", "country_code": "IN", "city": "Delhi", "latitude": 28.6139, "longitude": 77.2090 }
+  },
+  {
+    "ip_str": "45.12.88.10",
+    "port": 80,
+    "transport": "tcp",
+    "product": "DVR Web",
+    "devicetype": "dvr",
+    "data": "HTTP/1.1 200 OK\\nServer: DVRDVS-Webs\\nDefault password warning",
+    "cpe": ["cpe:/h:dvr:dvs:2.1"],
+    "org": "DemoOrg",
+    "asn": "AS4800",
+    "isp": "Demo ISP",
+    "location": { "country_name": "Singapore", "country_code": "SG", "city": "Singapore", "latitude": 1.3521, "longitude": 103.8198 }
+  }
+]
+

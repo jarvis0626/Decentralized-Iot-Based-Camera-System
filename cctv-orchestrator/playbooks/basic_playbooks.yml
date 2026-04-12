@@ -1,0 +1,67 @@
+﻿# DICS Playbooks - Automated response rules for different attack types
+
+- id: block_bruteforce
+  match:
+    attack_type: brute_force
+    min_risk: 0.7
+  requires_approval: false
+  actions:
+    - type: notify
+      channels: ["slack", "email"]
+    - type: block_ips
+      ttl_seconds: 3600
+      max_ips: 5
+
+- id: mitigate_ddos
+  match:
+    attack_type: ddos
+    min_risk: 0.7
+  requires_approval: true
+  actions:
+    - type: notify
+      channels: ["pagerduty", "email"]
+    - type: block_ips
+      ttl_seconds: 1800
+      max_ips: 20
+
+- id: handle_data_exfiltration
+  match:
+    attack_type: data_exfiltration
+    min_risk: 0.7
+  requires_approval: true
+  actions:
+    - type: notify
+      channels: ["pagerduty", "slack", "email"]
+    - type: block_ips
+      ttl_seconds: 7200
+      max_ips: 10
+
+- id: block_unauthorized_access
+  match:
+    attack_type: unauthorized_access
+    min_risk: 0.7
+  requires_approval: false
+  actions:
+    - type: notify
+      channels: ["slack", "email"]
+    - type: block_ips
+      ttl_seconds: 3600
+      max_ips: 5
+
+- id: monitor_reconnaissance
+  match:
+    attack_type: reconnaissance
+    min_risk: 0.5
+  requires_approval: false
+  actions:
+    - type: notify
+      channels: ["slack"]
+
+- id: monitor_port_scan
+  match:
+    attack_type: port_scan
+    min_risk: 0.5
+  requires_approval: false
+  actions:
+    - type: notify
+      channels: ["slack"]

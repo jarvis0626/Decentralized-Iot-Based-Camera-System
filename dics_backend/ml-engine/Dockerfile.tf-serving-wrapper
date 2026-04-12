@@ -1,0 +1,25 @@
+FROM python:3.10-slim
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Python dependencies
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Install Flask for the wrapper
+RUN pip install flask
+
+# Copy model artifacts
+COPY . /app
+
+# Expose port
+EXPOSE 8501
+
+# Run the wrapper
+CMD ["python", "tf_serving_wrapper.py"]
+

@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scanner-worker
+  namespace: dics-global
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: scanner-worker
+  template:
+    metadata:
+      labels:
+        app: scanner-worker
+    spec:
+      containers:
+        - name: scanner-worker
+          image: dics-scanner-worker:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: SCANNING_ENABLED
+              value: "false"   # must be flipped intentionally for real scanning
+            - name: MASSCAN_PATH
+              value: "/usr/bin/masscan"
+            - name: ZGRAB2_PATH
+              value: "/usr/bin/zgrab2"
+            - name: GEOIP_DB_PATH
+              value: "/geoip/GeoLite2-City.mmdb"
+            - name: BACKEND_API_BASE
+              value: "http://dics-backend.dics-global.svc.cluster.local:9090/api"
+          volumeMounts:
+            - name: geoip
+              mountPath: /geoip
+      volumes:
+        - name: geoip
+          persistentVolumeClaim:
+            claimName: geoip-pvc
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: geoip-pvc
+  namespace: dics-global
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+
+

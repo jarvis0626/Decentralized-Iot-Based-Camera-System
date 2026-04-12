@@ -1,0 +1,71 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dics-backend
+  namespace: dics-global
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dics-backend
+  template:
+    metadata:
+      labels:
+        app: dics-backend
+    spec:
+      containers:
+        - name: backend
+          image: dics-backend:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 9090
+          env:
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:postgresql://postgres.dics-global.svc.cluster.local:5432/postgres
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: POSTGRES_USER
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: POSTGRES_PASSWORD
+            - name: SCANNING_ENABLED
+              value: "false"   # do not set true unless legally authorized
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dics-backend
+  namespace: dics-global
+spec:
+  selector:
+    app: dics-backend
+  ports:
+    - port: 9090
+      targetPort: 9090
+  type: ClusterIP
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: dics-backend-ingress
+  namespace: dics-global
+  annotations:
+    kubernetes.io/ingress.class: nginx
+spec:
+  rules:
+    - host: dics-backend.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: dics-backend
+                port:
+                  number: 9090
+
+
