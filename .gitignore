@@ -1,1 +1,14 @@
 *.pcap
+
+# Python virtual environments and caches
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pid
+
+# Local secrets and runtime files
+.env
+*.pem
+dics_backend/edge/edge_agent.log
+dics_backend/edge/edge_queue.json

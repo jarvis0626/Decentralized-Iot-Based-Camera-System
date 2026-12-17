@@ -14,7 +14,7 @@ The Decentralized IoT-Based Camera System is a comprehensive, blockchain-backed 
 The system consists of several interconnected modules working together to provide end-to-end security:
 - **`dics_frontend` (Frontend UI)**: Web browser interface for real-time monitoring, verification, and control.
 - **`dics_backend` (Spring Boot Backend)**: Core API layer, integrating the blockchain network and managing database records.
-- **ML Engine**: TensorFlow-based services for processing network flows and predicting camera vulnerabilities.
+- **ML Engine**: LightGBM and scikit-learn models for classifying network flows and predicting camera vulnerabilities, served through a TensorFlow-Serving-compatible REST API.
 - **`cctv-orchestrator`**: Manages edge agents, automated workflows, and interactions with the CCTV data streams.
 
 ---
