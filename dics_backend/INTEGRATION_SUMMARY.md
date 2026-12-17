@@ -58,12 +58,12 @@ All blockchain and Shodan code from `CCTV_b_rtsp` has been successfully copied a
 **Option A: PowerShell (Current Session)**
 ```powershell
 cd D:\SIH_Hackathon_Model\CCTV\dics_backend
-.\SET_SHODAN_API_KEY.ps1
+.\SET_SHODAN_API_KEY.ps1 -Key <your-shodan-api-key>
 ```
 
 **Option B: Permanent (User Environment)**
 ```powershell
-[System.Environment]::SetEnvironmentVariable("SHODAN_API_KEY", "432KxkoZqzR65notPU0s5mZe8dorJBPT", "User")
+[System.Environment]::SetEnvironmentVariable("SHODAN_API_KEY", "<your-shodan-api-key>", "User")
 ```
 
 **Option C: Manual**
@@ -72,7 +72,7 @@ cd D:\SIH_Hackathon_Model\CCTV\dics_backend
 3. Click 'Environment Variables'
 4. Under 'User variables', click 'New'
 5. Variable name: `SHODAN_API_KEY`
-6. Variable value: `432KxkoZqzR65notPU0s5mZe8dorJBPT`
+6. Variable value: `<your-shodan-api-key>`
 7. Click OK
 
 ### 2. Database Migrations

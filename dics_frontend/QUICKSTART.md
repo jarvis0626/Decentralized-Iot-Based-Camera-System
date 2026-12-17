@@ -20,7 +20,7 @@
      datasource:
        url: jdbc:postgresql://localhost:5432/postgres
        username: postgres
-       password: 2004
+       password: ${SPRING_DATASOURCE_PASSWORD:}
    ```
 
 3. **Start the Spring Boot backend:**

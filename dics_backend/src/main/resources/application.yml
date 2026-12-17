@@ -5,7 +5,7 @@ spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/postgres
     username: postgres
-    password: 2004
+    password: ${SPRING_DATASOURCE_PASSWORD:}
     driver-class-name: org.postgresql.Driver
 
   # File upload configuration for PCAP files
@@ -131,7 +131,7 @@ dics:
   # Shodan Configuration
   # =============================
   shodan:
-    api-key: ${SHODAN_API_KEY:432KxkoZqzR65notPU0s5mZe8dorJBPT}  # Shodan API key (can be overridden by SHODAN_API_KEY env var)
+    api-key: ${SHODAN_API_KEY:}  # Set the SHODAN_API_KEY environment variable
 
   # =============================
   # Scanning Safety & Ethics
@@ -194,7 +194,7 @@ dics:
 # Mapbox Configuration
 # =============================
 mapbox:
-  token: ${MAPBOX_TOKEN:pk.eyJ1IjoiYW5zb25hbnRvbnk3ODkiLCJhIjoiY21pMjFtbXkzMWNnbDJrc2NwZGZzeHJmMiJ9.AEyzXXHilFWd0rzCkOSXWA}
+  token: ${MAPBOX_TOKEN:}
 
 logging:
   level:

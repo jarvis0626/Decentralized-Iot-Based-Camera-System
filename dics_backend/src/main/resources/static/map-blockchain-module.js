@@ -138,12 +138,11 @@ async function initMapbox() {
         const config = await configResponse.json();
         
         // Get token from config, window variable, or use default
-        mapboxToken = window.__MAPBOX_KEY__ || config.mapbox_token || config.mapbox_public_key_hint || 
-                     "pk.eyJ1IjoiYW5zb25hbnRvbnk3ODkiLCJhIjoiY21pMjFtbXkzMWNrbDJrc2NwZGZzeHJmMiJ9.AEyzXXHilFWd0rzCkOSXWA";
+        mapboxToken = window.__MAPBOX_KEY__ || config.mapbox_token || config.mapbox_public_key_hint;
         
-        // If token is a hint (contains "..."), use the default token
+        // If token is a hint (contains "..."), it is not a usable token
         if (mapboxToken && mapboxToken.includes("...")) {
-            mapboxToken = "pk.eyJ1IjoiYW5zb25hbnRvbnk3ODkiLCJhIjoiY21pMjFtbXkzMWNrbDJrc2NwZGZzeHJmMiJ9.AEyzXXHilFWd0rzCkOSXWA";
+            mapboxToken = null;
         }
         
         if (!mapboxToken || !mapboxToken.startsWith("pk.")) {
@@ -155,9 +154,9 @@ async function initMapbox() {
         console.log("Using Mapbox token (first 10 chars):", mapboxToken.substring(0, 10) + "...");
     } catch (e) {
         console.error("Failed to load Mapbox config:", e);
-        // Use default token on error
-        mapboxToken = "pk.eyJ1IjoiYW5zb25hbnRvbnk3ODkiLCJhIjoiY21pMjFtbXkzMWNrbDJrc2NwZGZzeHJmMiJ9.AEyzXXHilFWd0rzCkOSXWA";
-        console.log("Using default Mapbox token due to config error");
+        // No token available: fall back to the demo map
+        initDemoMap();
+        return;
     }
 
     // Mapbox GL JS should already be loaded in HTML, but check anyway

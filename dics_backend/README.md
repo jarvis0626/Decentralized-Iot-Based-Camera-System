@@ -262,7 +262,7 @@ GRANT ALL PRIVILEGES ON DATABASE postgres TO postgres;
 
 ```bash
 psql -U postgres -d postgres -h localhost
-# Enter password: 2004
+# Enter your PostgreSQL password
 # Should connect successfully
 # Type \q to exit
 ```
@@ -275,7 +275,7 @@ spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/postgres
     username: postgres
-    password: 2004  # Change if different
+    password: ${SPRING_DATASOURCE_PASSWORD:}  # Set SPRING_DATASOURCE_PASSWORD
 ```
 
 ### Step 3: Backend Setup (Spring Boot)
@@ -1664,7 +1664,7 @@ spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/postgres
     username: postgres
-    password: 2004
+    password: ${SPRING_DATASOURCE_PASSWORD:}
 ```
 
 #### Video Integrity
